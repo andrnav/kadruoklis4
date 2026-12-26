@@ -112,7 +112,7 @@ export const DEFAULT_QUALITY: QualityLevel[] = [
 ];
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: "dark",
+  theme: "light",
   view: "printbox",
   jpgQuality: 0.99,
   rsDpi: 320,
