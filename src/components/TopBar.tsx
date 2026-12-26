@@ -298,6 +298,16 @@ export function TopBar() {
           {active && cm && !active.formatId && <span className="rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-black text-white">NESTANDARTINIS</span>}
         </div>
 
+        <div className="zone">
+          <span className="zone-label">Pritaikyti kitoms</span>
+          <button className="btn" disabled={!active || selList.filter((p) => p.id !== active.id).length === 0} onClick={() => applyFromActive("selected")} title="Kadravimo tipą, formatą, pasukimą ir orientaciją pritaikyti pažymėtoms nuotraukoms (kadro centras išlieka individualus)">
+            <Copy size={15} /> Taikyti pažymėtoms
+          </button>
+          <button className="btn btn-primary" disabled={!active || photos.length < 2} onClick={() => applyFromActive("all")} title="Pritaikyti visoms įkeltoms nuotraukoms">
+            <Images size={15} /> Taikyti visoms
+          </button>
+        </div>
+
         {mode === "real" && active && geo && (
           <div className="zone">
             <span className="zone-label">Real Size</span>
@@ -317,15 +327,6 @@ export function TopBar() {
 
         <div className="flex-1" />
 
-        <div className="zone">
-          <span className="zone-label">Pritaikyti kitoms</span>
-          <button className="btn" disabled={!active || selList.filter((p) => p.id !== active.id).length === 0} onClick={() => applyFromActive("selected")} title="Kadravimo tipą, formatą, pasukimą ir orientaciją pritaikyti pažymėtoms nuotraukoms (kadro centras išlieka individualus)">
-            <Copy size={15} /> Taikyti pažymėtoms
-          </button>
-          <button className="btn btn-primary" disabled={!active || photos.length < 2} onClick={() => applyFromActive("all")} title="Pritaikyti visoms įkeltoms nuotraukoms">
-            <Images size={15} /> Taikyti visoms
-          </button>
-        </div>
       </div>
       {deleteAnimating && (
         <div className="neuralyzer-overlay" role="status" aria-live="polite" aria-label="Ištrinami visi įkelti failai">
