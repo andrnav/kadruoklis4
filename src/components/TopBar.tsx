@@ -31,7 +31,7 @@ const MODES: { id: CropMode; name: string; icon: React.ReactNode; tip: string }[
   { id: "crop", name: "KADRAVIMAS", icon: <Crop size={15} />, tip: "Apkirpimas pagal fizinį formatą (fiksuotos proporcijos)" },
   { id: "fit", name: "ĮTALPINTA", icon: <Minimize2 size={15} />, tip: "Visa nuotrauka telpa formate, trūkstama vieta – balta" },
   { id: "real", name: "REAL SIZE", icon: <Ruler size={15} />, tip: "Tikslus fizinis dydis su pasirinktu DPI" },
-  { id: "edge", name: "PAGAL KRAŠTINĘ", icon: <Aperture size={15} />, tip: "Visa nuotrauka išlaikant proporciją; dydis pagal vieną kraštinę arba DPI" },
+  { id: "edge", name: "KRAŠTINĖS", icon: <Aperture size={15} />, tip: "Visa nuotrauka išlaikant proporciją; dydis pagal vieną kraštinę arba DPI" },
 ];
 
 function DimInput({ value, onCommit, disabled }: { value: number | null; onCommit: (v: number) => void; disabled: boolean }) {
@@ -124,14 +124,10 @@ export function TopBar() {
 
   return (
     <header className="bd-b bg-panel flex flex-col gap-3 px-3 pb-2.5 pt-3.5">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="flex items-center gap-2 pr-1">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl text-white" style={{ background: "linear-gradient(135deg,#4f8cff,#7c3aed)" }}>
-            <Crop size={20} />
-          </div>
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+        <div className="flex items-center pr-1">
           <div className="leading-4">
-            <div ref={titleRef} className="text-[16px] font-black tracking-tight">Kadruoklis v4.1</div>
-            
+            <div ref={titleRef} className="text-[16px] font-black tracking-tight">Kadruoklis v4.2</div>
           </div>
         </div>
 
@@ -173,26 +169,14 @@ export function TopBar() {
             }}
             title={deleteConfirm ? "Paspauskite dar kartą, kad ištrintumėte viską" : "Pašalinti visus įkėlimus ir jų duomenis"}
           >
-            <Trash2 size={16} /> {deleteConfirm ? "Patvirtinti" : "Ištrinti viską"}
+            <Trash2 size={16} /> {deleteConfirm ? "Patvirtinti" : "Ištrinti"}
           </button>
         </div>
 
         <div className="flex-1" />
 
         <div className="zone">
-          <span className="zone-label">Aplinka</span>
-          <div className="seg mode">
-            <button className={settings.view === "printbox" ? "on" : ""} onClick={() => setSettings({ view: "printbox" })} title="Printbox – miniatiūrų tinklelis">
-              <LayoutGrid size={15} /> Printbox
-            </button>
-            <button className={settings.view === "lightroom" ? "on" : ""} onClick={() => setSettings({ view: "lightroom" })} title="Lightroom – didelė nuotrauka ir juosta">
-              <Aperture size={15} /> Lightroom
-            </button>
-          </div>
-        </div>
-
-        <div className="zone">
-          <span className="zone-label">Ikelta</span>
+          <span className="zone-label">Įkelta</span>
           <div className="counter" title="Skirtingų įkeltų failų skaičius">
             <b>{photos.length}</b>
             <span>Failai</span>
@@ -203,49 +187,13 @@ export function TopBar() {
           </div>
         </div>
 
-        <div className="relative">
-          <button className={`btn ${R.enabled ? "btn-on" : ""}`} onClick={() => setRenameOpen((v) => !v)} title="Automatinis failų pervadinimas eksportuojant">
-            <Tag size={15} /> {R.enabled ? "Pervad. įj." : "Pervad."}
-          </button>
-          {renameOpen && (
-            <div className="bd bg-panel absolute right-0 top-10 z-30 w-64 space-y-2 rounded-xl p-3 shadow-2xl">
-              <label className="flex items-center gap-2 font-bold">
-                <input type="checkbox" checked={R.enabled} onChange={(e) => setRename({ enabled: e.target.checked })} /> Automatinis pervadinimas
-              </label>
-              <div className={R.enabled ? "space-y-2" : "pointer-events-none space-y-2 opacity-40"}>
-                <label className="block text-xs">
-                  Priešdėlis
-                  <input className="field mt-0.5 w-full" value={R.prefix} onChange={(e) => setRename({ prefix: e.target.value })} />
-                </label>
-                <div className="flex gap-2">
-                  <label className="block flex-1 text-xs">
-                    Pradinis nr.
-                    <input className="field mt-0.5 w-full" type="number" min={0} value={R.start} onChange={(e) => setRename({ start: Math.max(0, +e.target.value || 0) })} />
-                  </label>
-                  <label className="block flex-1 text-xs">
-                    Skaitmenų
-                    <input className="field mt-0.5 w-full" type="number" min={1} max={8} value={R.digits} onChange={(e) => setRename({ digits: Math.max(1, Math.min(8, +e.target.value || 1)) })} />
-                  </label>
-                </div>
-                <div className="t-muted text-xs">
-                  Pavyzdys: <b>1x {R.prefix}{String(R.start).padStart(R.digits, "0")}.jpg</b>
-                </div>
-              </div>
-              <div className="t-muted text-[11px]">Originalūs failai diske nekeičiami.</div>
-              <button className="btn btn-sm w-full" onClick={() => setRenameOpen(false)}>
-                Uždaryti
-              </button>
-            </div>
-          )}
-        </div>
-
         <div className="zone">
           <span className="zone-label">Eksportas</span>
           <button className="btn btn-zip" disabled={!photos.length} onClick={() => exportZip(photos, "Visos nuotraukos (ZIP)")} title="Eksportuoti visas nuotraukas ZIP archyve">
-            <Archive size={17} /> ZIP – visos ({photos.length})
+            <Archive size={17} /> ZIP ({photos.length})
           </button>
           <button className="btn" style={{ height: 36 }} disabled={!selList.length} onClick={() => exportZip(selList, "Pažymėtos nuotraukos")} title="Eksportuoti tik pažymėtas nuotraukas">
-            <CheckCheck size={16} /> Pažymėtos ({selList.length})
+            <CheckCheck size={16} /> Žymėtos ({selList.length})
           </button>
         </div>
 
@@ -253,13 +201,10 @@ export function TopBar() {
           <button className="btn btn-icon" style={{ height: 36, width: 36 }} title="Nustatymai" onClick={() => setState({ settingsOpen: true })}>
             <SettingsIcon size={17} />
           </button>
-          <button className="btn btn-icon" style={{ height: 36, width: 36 }} title="Šviesi / tamsi tema" onClick={() => setSettings({ theme: settings.theme === "dark" ? "light" : "dark" })}>
-            {settings.theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
-          </button>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="zone">
           <span className="zone-label">Kadravimo tipas</span>
           <div className="seg mode">
@@ -324,10 +269,10 @@ export function TopBar() {
         <div className="zone">
           <span className="zone-label">Pritaikyti kitoms</span>
           <button className="btn" disabled={!active || selList.filter((p) => p.id !== active.id).length === 0} onClick={() => applyFromActive("selected")} title="Kadravimo tipą, formatą, pasukimą ir orientaciją pritaikyti pažymėtoms nuotraukoms (kadro centras išlieka individualus)">
-            <Copy size={15} /> Taikyti pažymėtoms
+            <Copy size={15} /> Pažymėtoms
           </button>
           <button className="btn btn-primary" disabled={!active || photos.length < 2} onClick={() => applyFromActive("all")} title="Pritaikyti visoms įkeltoms nuotraukoms">
-            <Images size={15} /> Taikyti visoms
+            <Images size={15} /> Visoms
           </button>
         </div>
 
@@ -347,6 +292,45 @@ export function TopBar() {
 
           </div>
         )}
+
+
+
+        <div className="relative zone">
+          <span className="zone-label">Pervadinti</span>
+          <button className={`btn ${R.enabled ? "btn-on" : ""}`} onClick={() => setRenameOpen((v) => !v)} title="Automatinis failų pervadinimas eksportuojant">
+            <Tag size={15} /> {R.enabled ? "Pervad. įj." : "Pervad."}
+          </button>
+          {renameOpen && (
+            <div className="bd bg-panel absolute right-0 top-10 z-30 w-64 space-y-2 rounded-xl p-3 shadow-2xl">
+              <label className="flex items-center gap-2 font-bold">
+                <input type="checkbox" checked={R.enabled} onChange={(e) => setRename({ enabled: e.target.checked })} /> Automatinis pervadinimas
+              </label>
+              <div className={R.enabled ? "space-y-2" : "pointer-events-none space-y-2 opacity-40"}>
+                <label className="block text-xs">
+                  Priešdėlis
+                  <input className="field mt-0.5 w-full" value={R.prefix} onChange={(e) => setRename({ prefix: e.target.value })} />
+                </label>
+                <div className="flex gap-2">
+                  <label className="block flex-1 text-xs">
+                    Pradinis nr.
+                    <input className="field mt-0.5 w-full" type="number" min={0} value={R.start} onChange={(e) => setRename({ start: Math.max(0, +e.target.value || 0) })} />
+                  </label>
+                  <label className="block flex-1 text-xs">
+                    Skaitmenų
+                    <input className="field mt-0.5 w-full" type="number" min={1} max={8} value={R.digits} onChange={(e) => setRename({ digits: Math.max(1, Math.min(8, +e.target.value || 1)) })} />
+                  </label>
+                </div>
+                <div className="t-muted text-xs">
+                  Pavyzdys: <b>1x {R.prefix}{String(R.start).padStart(R.digits, "0")}.jpg</b>
+                </div>
+              </div>
+              <div className="t-muted text-[11px]">Originalūs failai diske nekeičiami.</div>
+              <button className="btn btn-sm w-full" onClick={() => setRenameOpen(false)}>
+                Uždaryti
+              </button>
+            </div>
+          )}
+        </div>
 
         <div className="flex-1" />
 

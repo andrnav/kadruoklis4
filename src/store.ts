@@ -42,7 +42,10 @@ function loadSettings(): Settings {
       return {
         ...DEFAULT_SETTINGS,
         ...s,
-        previewCm: Number.isFinite(Number(s.previewCm)) ? Math.max(5, Math.min(50, Number(s.previewCm))) : DEFAULT_SETTINGS.previewCm,
+        calibrationMeasuredCm:
+          s.calibrationMeasuredCm == null || s.calibrationMeasuredCm === ""
+            ? null
+            : Math.max(1, Math.min(100, Number(s.calibrationMeasuredCm) || 30)),
         rename: { ...DEFAULT_SETTINGS.rename, ...(s.rename ?? {}) },
         formats: Array.isArray(s.formats) && s.formats.length ? s.formats : DEFAULT_SETTINGS.formats,
         quality: Array.isArray(s.quality) && s.quality.length === 3 ? s.quality : DEFAULT_SETTINGS.quality,

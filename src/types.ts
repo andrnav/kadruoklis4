@@ -85,7 +85,7 @@ export interface Settings {
   formats: PhysFormat[];
   quality: QualityLevel[];
   parallelExport: boolean;
-  previewCm: number; // standartizuotas virtualus spaudos peržiūros plotas, cm
+  calibrationMeasuredCm: number | null; // realiai liniuote išmatuotas 30 cm kontrolinės atkarpos ilgis
 }
 
 export const DEFAULT_FORMATS: PhysFormat[] = [
@@ -123,7 +123,7 @@ export const DEFAULT_SETTINGS: Settings = {
   formats: DEFAULT_FORMATS,
   quality: DEFAULT_QUALITY,
   parallelExport: false,
-  previewCm: 15,
+  calibrationMeasuredCm: null,
 };
 
 /** Eksporto užduoties vienos nuotraukos momentinė kopija. */

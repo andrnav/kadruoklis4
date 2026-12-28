@@ -9,7 +9,7 @@ import type { Photo } from "../types";
 
 type Zoom = "fit" | "print" | number;
 
-function ResultCanvas({ photo, zoom, setZoom, previewSrc, onNeedOriginal, onProgressInfo, previewCm }: { photo: Photo; zoom: Zoom; setZoom: (z: Zoom) => void; previewSrc: Src | null; onNeedOriginal: (need: boolean) => void; onProgressInfo: (s: string) => void; previewCm: number }) {
+function ResultCanvas({ photo, zoom, setZoom, previewSrc, onNeedOriginal, onProgressInfo, calibrationMeasuredCm }: { photo: Photo; zoom: Zoom; setZoom: (z: Zoom) => void; previewSrc: Src | null; onNeedOriginal: (need: boolean) => void; onProgressInfo: (s: string) => void; calibrationMeasuredCm: number | null }) {
   const [wrap, size] = useSize<HTMLDivElement>();
   const cv = useRef<HTMLCanvasElement>(null);
   const dpr = window.devicePixelRatio || 1;
@@ -17,11 +17,15 @@ function ResultCanvas({ photo, zoom, setZoom, previewSrc, onNeedOriginal, onProg
   const cw = Math.max(1, Math.round(size.w * dpr));
   const ch = Math.max(1, Math.round(size.h * dpr));
   const fitZ = Math.min(cw / geo.outW, ch / geo.outH) * 0.97;
-  // 15 cm virtualaus spaudos ploto rodoma 300 CSS px aukščio/pločio.
-  // Kiekvienas išvesties pikselis atvaizduojamas pagal realų DPI, be vaizdo filtravimo.
+  // Kalibruotas fizinis mastelis: 30 cm kontrolinė atkarpa rodoma 30 * 96 / 2.54 CSS px.
+  // Įvestas realiai išmatuotas ilgis leidžia apskaičiuoti šio ekrano CSS px/cm.
+  const cssPxPerCm = calibrationMeasuredCm && calibrationMeasuredCm > 0
+    ? (30 * 96 / 2.54) / calibrationMeasuredCm
+    : 96 / 2.54;
   const printDpi = geo.dpi && geo.dpi > 0 ? geo.dpi : null;
-  const printZ = printDpi ? ((300 / Math.max(5, previewCm)) * 2.54 * dpr) / printDpi : 1;
-  const z = zoom === "fit" ? fitZ : zoom === "print" ? printZ : zoom;
+  const printZ = printDpi ? (cssPxPerCm * 2.54 * dpr) / printDpi : fitZ;
+  // 50 %, 100 % ir 200 % yra vienos spaudos mastelio pakopos.
+  const z = zoom === "fit" ? fitZ : zoom === "print" ? printZ : printZ * zoom;
   const [center, setCenter] = useState<{ x: number; y: number } | null>(null);
   const ctr = center ?? { x: geo.outW / 2, y: geo.outH / 2 };
 
@@ -35,10 +39,16 @@ function ResultCanvas({ photo, zoom, setZoom, previewSrc, onNeedOriginal, onProg
   const photoRef = useRef(photo);
   photoRef.current = photo;
 
-  // eksportuojamo vaizdo centro apribojimas
+  // Spaudos peržiūroje rodomas visas galutinis kadras fiziniu masteliu.
+  // Jei jis netelpa ekrane, naudotojas gali slankioti vaizdą.
+  const viewportW = cw;
+  const viewportH = ch;
+  const viewportLeft = 0;
+  const viewportTop = 0;
+
   const clamp = (c: { x: number; y: number }, zz: number) => {
-    const vw = cw / zz;
-    const vh = ch / zz;
+    const vw = viewportW / zz;
+    const vh = viewportH / zz;
     return {
       x: geo.outW <= vw ? geo.outW / 2 : Math.max(vw / 2, Math.min(geo.outW - vw / 2, c.x)),
       y: geo.outH <= vh ? geo.outH / 2 : Math.max(vh / 2, Math.min(geo.outH - vh / 2, c.y)),
@@ -52,31 +62,46 @@ function ResultCanvas({ photo, zoom, setZoom, previewSrc, onNeedOriginal, onProg
     if (c.width !== cw) c.width = cw;
     if (c.height !== ch) c.height = ch;
     const ctx = c.getContext("2d", { willReadFrequently: true })!;
-    const x0 = cc.x * z - cw / 2;
-    const y0 = cc.y * z - ch / 2;
+    const x0 = cc.x * z - viewportW / 2 - viewportLeft;
+    const y0 = cc.y * z - viewportH / 2 - viewportTop;
     try {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, cw, ch);
-      ctx.save();
-      ctx.beginPath();
-      // Apkerpame tik tikrą galutinio kadro ir matomos drobės sankirtą.
-      // Kai mažas fizinis formatas telpa visame peržiūros lange, pradžios
-      // koordinatė būna teigiama, todėl pločiui būtina atimti kairį kraštą.
-      const left = Math.max(0, -x0);
-      const top = Math.max(0, -y0);
-      const right = Math.min(cw, geo.outW * z - x0);
-      const bottom = Math.min(ch, geo.outH * z - y0);
-      ctx.rect(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
-      ctx.clip();
-      renderOutput(ctx, cw, ch, src, photo, geo, { zoom: z, x0, y0 });
-      ctx.restore();
-      applyOpsToCanvas(ctx, cw, ch, { filter: photo.filter, adj: photo.adj });
+
+      // Pirmiausia sugeneruojame tikslų galutinį eksporto kadrą (0,0 → outW,outH),
+      // naudodami tą pačią renderOutput geometriją kaip eksportas. Tik po to
+      // atvaizduojame jį ekrane pagal fizinį mastelį. Taip 100 % negali parodyti
+      // pikselių už pasirinkto kadravimo ribų ar perskaičiuoti kitą kadro centrą.
+      const outputPixels = geo.outW * geo.outH;
+      if (outputPixels <= 40_000_000) {
+        const outputCanvas = document.createElement("canvas");
+        outputCanvas.width = geo.outW;
+        outputCanvas.height = geo.outH;
+        const outputCtx = outputCanvas.getContext("2d", { willReadFrequently: true });
+        if (!outputCtx) throw new Error("Nepavyko sukurti galutinio kadro peržiūros");
+        renderOutput(outputCtx, geo.outW, geo.outH, src, photo, geo, { zoom: 1, x0: 0, y0: 0 });
+        applyOpsToCanvas(outputCtx, geo.outW, geo.outH, { filter: photo.filter, adj: photo.adj });
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(outputCanvas, 0, 0, geo.outW, geo.outH, -x0, -y0, geo.outW * z, geo.outH * z);
+        outputCanvas.width = 0;
+        outputCanvas.height = 0;
+      } else {
+        // Labai dideliems kadrams išvengiame papildomo didelio tarpinio buferio.
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(viewportLeft, viewportTop, viewportW, viewportH);
+        ctx.clip();
+        renderOutput(ctx, cw, ch, src, photo, geo, { zoom: z, x0, y0 });
+        ctx.restore();
+        applyOpsToCanvas(ctx, cw, ch, { filter: photo.filter, adj: photo.adj });
+      }
     } catch {
       /* bitmap atlaisvintas */
     }
-    onProgressInfo(`${zoom === "print" ? `Spaudos peržiūra ${previewCm}×${previewCm} cm` : `${Math.round(z * 100)} %`} · ${geo.outW}×${geo.outH} px · ${geo.dpi ? `${Math.round(geo.dpi)} DPI` : "DPI nenurodytas"}${orig.status === "ready" ? " · originalas" : ""}`);
+    onProgressInfo(`${zoom === "print" ? "Spaudos mastelis 100 %" : zoom === "fit" ? "Rezultatas" : `${Math.round(zoom * 100)} %`} · ${geo.outW}×${geo.outH} px · ${geo.dpi ? `${Math.round(geo.dpi)} DPI` : "DPI nenurodytas"}${orig.status === "ready" ? " · originalas" : ""}${zoom === "print" && !calibrationMeasuredCm ? " · ekranas nekalibruotas" : ""}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [photo, src, z, cc.x, cc.y, cw, ch, zoom, previewCm]);
+  }, [photo, src, z, cc.x, cc.y, cw, ch, zoom, viewportW, viewportH, viewportLeft, viewportTop, calibrationMeasuredCm]);
 
   const drag = useRef<{ x: number; y: number; cx: number; cy: number } | null>(null);
   const onDown = (e: React.PointerEvent) => {
@@ -104,10 +129,13 @@ function ResultCanvas({ photo, zoom, setZoom, previewSrc, onNeedOriginal, onProg
       const mx = (e.clientX - r.left) * dpr;
       const my = (e.clientY - r.top) * dpr;
       // taškas po žymekliu lieka vietoje
-      const ox = cc.x + (mx - cw / 2) / z;
-      const oy = cc.y + (my - ch / 2) / z;
-      setZoom(nz);
-      setCenter(clamp({ x: ox - (mx - cw / 2) / nz, y: oy - (my - ch / 2) / nz }, nz));
+      const anchorX = mx - viewportLeft - viewportW / 2;
+      const anchorY = my - viewportTop - viewportH / 2;
+      const ox = cc.x + anchorX / z;
+      const oy = cc.y + anchorY / z;
+      const nextFactor = zoom === "fit" ? nz / printZ : zoom === "print" ? nz / printZ : nz / printZ;
+      setZoom(Math.max(0.05, Math.min(8, nextFactor)));
+      setCenter(clamp({ x: ox - anchorX / nz, y: oy - anchorY / nz }, nz));
     };
     c.addEventListener("wheel", h, { passive: false });
     return () => c.removeEventListener("wheel", h);
@@ -122,7 +150,7 @@ function ResultCanvas({ photo, zoom, setZoom, previewSrc, onNeedOriginal, onProg
 
 export function Stage({ photo, initial = "edit" }: { photo: Photo; initial?: "edit" | "100" }) {
   const [view, setView] = useState<"edit" | "result">(initial === "100" ? "result" : "edit");
-  const previewCm = useStore((s) => s.settings.previewCm);
+  const calibrationMeasuredCm = useStore((s) => s.settings.calibrationMeasuredCm);
   const [zoom, setZoom] = useState<Zoom>(initial === "100" ? "print" : "fit");
   const [loading, setLoading] = useState(false);
   const [info, setInfo] = useState("");
@@ -146,11 +174,11 @@ export function Stage({ photo, initial = "edit" }: { photo: Photo; initial?: "ed
     setView("result");
   };
   const stepZoom = (f: number) => {
-    const cur = zoom === "fit" ? 0.5 : zoom === "print" ? 1 : zoom;
+    const cur = zoom === "fit" ? 1 : zoom === "print" ? 1 : zoom;
     setZ(Math.max(0.05, Math.min(8, cur * f)));
   };
   const zoomBtn = (label: string, z: Zoom) => (
-    <button className={view === "result" && zoom === z ? "on" : ""} onClick={() => setZ(z)} title={z === "print" ? `Spaudos detalumo peržiūra: ${previewCm} × ${previewCm} cm virtualus plotas. Vilkite vaizdą norėdami pasirinkti kitą vietą.` : z === 1 ? "Tikri eksporto pikseliai 1:1" : undefined}>
+    <button className={view === "result" && zoom === z ? "on" : ""} onClick={() => setZ(z)} title={z === "print" ? "Visas galutinis spaudos failas tikru fiziniu masteliu (pagal DPI ir ekrano kalibravimą)" : z === 1 ? "Spaudos mastelis 100 %" : undefined}>
       {label}
     </button>
   );
@@ -161,7 +189,7 @@ export function Stage({ photo, initial = "edit" }: { photo: Photo; initial?: "ed
         {view === "edit" ? (
           <CropCanvas photo={photo} src={preview ?? thumb} frame interactive wheelZoom pad={24} />
         ) : (
-          <ResultCanvas key={photo.id} photo={photo} zoom={zoom} setZoom={setZoom} previewSrc={preview ?? thumb} onNeedOriginal={setLoading} onProgressInfo={setInfo} previewCm={previewCm} />
+          <ResultCanvas key={photo.id} photo={photo} zoom={zoom} setZoom={setZoom} previewSrc={preview ?? thumb} onNeedOriginal={setLoading} onProgressInfo={setInfo} calibrationMeasuredCm={calibrationMeasuredCm} />
         )}
       </div>
       {view === "result" && loading && (

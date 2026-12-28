@@ -22,6 +22,7 @@ function Row({ label, children, hint }: { label: string; children: React.ReactNo
 function General() {
   const s = useStore((x) => x.settings);
   const R = s.rename;
+  const [calibrationOpen, setCalibrationOpen] = useState(false);
   return (
     <div>
       <Row label="Tema">
@@ -42,20 +43,74 @@ function General() {
           <b className="w-10 text-right tabular-nums">{Math.round(s.jpgQuality * 100)}%</b>
         </div>
       </Row>
-      <Row label="Spaudos peržiūros plotas" hint="Standartizuotas virtualus plotas, pagal kurį vertinamas galutinio kadro detalumas.">
-        <div className="flex items-center gap-2">
-          <input
-            className="field field-sm w-20"
-            type="number"
-            min={5}
-            max={50}
-            step={1}
-            value={s.previewCm}
-            onChange={(e) => setSettings({ previewCm: Math.max(5, Math.min(50, Number(e.target.value) || 15)) })}
-          />
-          <span className="t-muted text-sm">× {s.previewCm} cm</span>
+      <Row label="Ekrano kalibravimas" hint="100 % režimas rodys visą galutinį spaudos failą tikru fiziniu masteliu. Kiekvieną monitorių kalibruok atskirai.">
+        <div className="flex items-center gap-3">
+          <span className="text-sm t-muted">
+            {s.calibrationMeasuredCm ? `Kalibruota: ${s.calibrationMeasuredCm} cm` : "Dar nekalibruota"}
+          </span>
+          <button className="btn btn-sm" onClick={() => setCalibrationOpen(true)}>Kalibruoti ekraną</button>
         </div>
       </Row>
+      {calibrationOpen ? (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setCalibrationOpen(false); }}>
+          <div className="w-[min(96vw,1500px)] max-w-none rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-5 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-bold">Ekrano kalibravimas</h3>
+                <p className="t-muted text-sm">Liniuote išmatuok visą kontrolinę atkarpą ir įrašyk tikrą ilgį.</p>
+              </div>
+              <button className="btn btn-sm" onClick={() => setCalibrationOpen(false)}>Uždaryti</button>
+            </div>
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--panel)] p-4">
+              <div className="mb-3 flex items-center justify-between text-sm t-muted">
+                <span>Kontrolinė atkarpa</span>
+                <b className="text-base">30 cm</b>
+              </div>
+              <div className="w-full overflow-x-auto pb-2">
+                <div className="relative h-16" style={{ width: "1133.86px", maxWidth: "none" }}>
+                  <div className="absolute left-0 right-0 top-7 h-[2px] bg-current" />
+                  <div className="absolute left-0 top-2 h-12 w-[2px] bg-current" />
+                  <div className="absolute right-0 top-2 h-12 w-[2px] bg-current" />
+                  {Array.from({ length: 5 }, (_, i) => (
+                    <div key={i} className="absolute top-5 h-5 w-px bg-current/60" style={{ left: `${(i + 1) * 100 / 6}%` }} />
+                  ))}
+                  <span className="absolute left-0 top-12 text-[10px] t-muted">0 cm</span>
+                  <span className="absolute right-0 top-12 text-[10px] t-muted">30 cm</span>
+                </div>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <label className="text-sm font-semibold" htmlFor="screen-calibration-measured">Išmatuotas ilgis</label>
+                <input
+                  id="screen-calibration-measured"
+                  className="field field-sm w-28"
+                  type="number"
+                  min={1}
+                  max={100}
+                  step={0.1}
+                  placeholder="Pvz. 30"
+                  value={s.calibrationMeasuredCm ?? ""}
+                  onChange={(e) => {
+                    const value = e.target.value.trim();
+                    setSettings({ calibrationMeasuredCm: value === "" ? null : Math.max(1, Math.min(100, Number(value) || 1)) });
+                  }}
+                />
+                <span className="t-muted text-sm">cm</span>
+                {s.calibrationMeasuredCm ? (
+                  <button className="btn btn-sm" onClick={() => setSettings({ calibrationMeasuredCm: null })}>Atstatyti</button>
+                ) : null}
+              </div>
+              <p className="mt-3 text-xs t-muted">
+                {s.calibrationMeasuredCm
+                  ? `Kalibracija išsaugota: 30 cm atkarpa šiame ekrane išmatuota kaip ${s.calibrationMeasuredCm} cm.`
+                  : "Dar nekalibruota. Įrašyk liniuote išmatuotą atkarpos ilgį."}
+              </p>
+            </div>
+            <div className="mt-4 flex justify-end">
+              <button className="btn btn-primary" onClick={() => setCalibrationOpen(false)}>Išsaugoti ir uždaryti</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       <Row label="REAL SIZE DPI" hint="Numatytasis naujoms nuotraukoms">
         <div className="seg">
           {([300, 320] as const).map((d) => (
