@@ -4,12 +4,12 @@ import { useOriginal, useSize, useSrc } from "../hooks";
 import { computeGeo } from "../lib/geometry";
 import { applyOpsToCanvas, renderOutput, type Src } from "../lib/render";
 import { CropCanvas } from "./CropCanvas";
-import { updatePhoto } from "../store";
+import { updatePhoto, useStore } from "../store";
 import type { Photo } from "../types";
 
-type Zoom = "fit" | number;
+type Zoom = "fit" | "print" | number;
 
-function ResultCanvas({ photo, zoom, setZoom, previewSrc, onNeedOriginal, onProgressInfo }: { photo: Photo; zoom: Zoom; setZoom: (z: Zoom) => void; previewSrc: Src | null; onNeedOriginal: (need: boolean) => void; onProgressInfo: (s: string) => void }) {
+function ResultCanvas({ photo, zoom, setZoom, previewSrc, onNeedOriginal, onProgressInfo, previewCm }: { photo: Photo; zoom: Zoom; setZoom: (z: Zoom) => void; previewSrc: Src | null; onNeedOriginal: (need: boolean) => void; onProgressInfo: (s: string) => void; previewCm: number }) {
   const [wrap, size] = useSize<HTMLDivElement>();
   const cv = useRef<HTMLCanvasElement>(null);
   const dpr = window.devicePixelRatio || 1;
@@ -17,7 +17,11 @@ function ResultCanvas({ photo, zoom, setZoom, previewSrc, onNeedOriginal, onProg
   const cw = Math.max(1, Math.round(size.w * dpr));
   const ch = Math.max(1, Math.round(size.h * dpr));
   const fitZ = Math.min(cw / geo.outW, ch / geo.outH) * 0.97;
-  const z = zoom === "fit" ? fitZ : zoom;
+  // 15 cm virtualaus spaudos ploto rodoma 300 CSS px aukščio/pločio.
+  // Kiekvienas išvesties pikselis atvaizduojamas pagal realų DPI, be vaizdo filtravimo.
+  const printDpi = geo.dpi && geo.dpi > 0 ? geo.dpi : null;
+  const printZ = printDpi ? ((300 / Math.max(5, previewCm)) * 2.54 * dpr) / printDpi : 1;
+  const z = zoom === "fit" ? fitZ : zoom === "print" ? printZ : zoom;
   const [center, setCenter] = useState<{ x: number; y: number } | null>(null);
   const ctr = center ?? { x: geo.outW / 2, y: geo.outH / 2 };
 
@@ -63,9 +67,9 @@ function ResultCanvas({ photo, zoom, setZoom, previewSrc, onNeedOriginal, onProg
     } catch {
       /* bitmap atlaisvintas */
     }
-    onProgressInfo(`${Math.round(z * 100)} % · ${geo.outW}×${geo.outH} px${orig.status === "ready" ? " · originalas" : ""}`);
+    onProgressInfo(`${zoom === "print" ? `Spaudos peržiūra ${previewCm}×${previewCm} cm` : `${Math.round(z * 100)} %`} · ${geo.outW}×${geo.outH} px · ${geo.dpi ? `${Math.round(geo.dpi)} DPI` : "DPI nenurodytas"}${orig.status === "ready" ? " · originalas" : ""}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [photo, src, z, cc.x, cc.y, cw, ch]);
+  }, [photo, src, z, cc.x, cc.y, cw, ch, zoom, previewCm]);
 
   const drag = useRef<{ x: number; y: number; cx: number; cy: number } | null>(null);
   const onDown = (e: React.PointerEvent) => {
@@ -111,7 +115,8 @@ function ResultCanvas({ photo, zoom, setZoom, previewSrc, onNeedOriginal, onProg
 
 export function Stage({ photo, initial = "edit" }: { photo: Photo; initial?: "edit" | "100" }) {
   const [view, setView] = useState<"edit" | "result">(initial === "100" ? "result" : "edit");
-  const [zoom, setZoom] = useState<Zoom>(initial === "100" ? 1 : "fit");
+  const previewCm = useStore((s) => s.settings.previewCm);
+  const [zoom, setZoom] = useState<Zoom>(initial === "100" ? "print" : "fit");
   const [loading, setLoading] = useState(false);
   const [info, setInfo] = useState("");
   const [thumb] = useSrc(photo, "thumb");
@@ -134,11 +139,11 @@ export function Stage({ photo, initial = "edit" }: { photo: Photo; initial?: "ed
     setView("result");
   };
   const stepZoom = (f: number) => {
-    const cur = zoom === "fit" ? 0.5 : zoom;
+    const cur = zoom === "fit" ? 0.5 : zoom === "print" ? 1 : zoom;
     setZ(Math.max(0.05, Math.min(8, cur * f)));
   };
   const zoomBtn = (label: string, z: Zoom) => (
-    <button className={view === "result" && zoom === z ? "on" : ""} onClick={() => setZ(z)} title={z === 1 ? "Tikri eksporto pikseliai 1:1" : undefined}>
+    <button className={view === "result" && zoom === z ? "on" : ""} onClick={() => setZ(z)} title={z === "print" ? `Spaudos detalumo peržiūra: ${previewCm} × ${previewCm} cm virtualus plotas. Vilkite vaizdą norėdami pasirinkti kitą vietą.` : z === 1 ? "Tikri eksporto pikseliai 1:1" : undefined}>
       {label}
     </button>
   );
@@ -149,7 +154,7 @@ export function Stage({ photo, initial = "edit" }: { photo: Photo; initial?: "ed
         {view === "edit" ? (
           <CropCanvas photo={photo} src={preview ?? thumb} frame interactive wheelZoom pad={24} />
         ) : (
-          <ResultCanvas key={photo.id} photo={photo} zoom={zoom} setZoom={setZoom} previewSrc={preview ?? thumb} onNeedOriginal={setLoading} onProgressInfo={setInfo} />
+          <ResultCanvas key={photo.id} photo={photo} zoom={zoom} setZoom={setZoom} previewSrc={preview ?? thumb} onNeedOriginal={setLoading} onProgressInfo={setInfo} previewCm={previewCm} />
         )}
       </div>
       {view === "result" && loading && (
@@ -177,7 +182,7 @@ export function Stage({ photo, initial = "edit" }: { photo: Photo; initial?: "ed
           </button>
           {zoomBtn("Rezultatas", "fit")}
           {zoomBtn("50 %", 0.5)}
-          {zoomBtn("100 %", 1)}
+          {zoomBtn("100 %", "print")}
           {zoomBtn("200 %", 2)}
         </div>
         <div className="seg shadow-lg" style={{ background: "var(--panel)" }}>

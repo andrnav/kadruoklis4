@@ -64,7 +64,18 @@ export function computeGeo(p: Photo): Geo {
     outH = Math.max(1, Math.round(2 * b));
   } else {
     const A = cm[0] / cm[1];
-    if (p.mode === "fit") {
+    if (p.mode === "edge") {
+      // Visas originalus vaizdas paliekamas kadre; keičiasi tik fizinis dydis.
+      a = Wb / 2;
+      b = Hb / 2;
+      cx = W / 2;
+      cy = H / 2;
+      outW = Math.max(1, Math.round(Wb));
+      outH = Math.max(1, Math.round(Hb));
+      s = 1;
+      imgW = Wb;
+      imgH = Hb;
+    } else if (p.mode === "fit") {
       let bw: number, bh: number;
       if (Wb / Hb > A) {
         bw = Wb;

@@ -1,4 +1,4 @@
-export type CropMode = "free" | "crop" | "fit" | "real";
+export type CropMode = "free" | "crop" | "fit" | "real" | "edge";
 export type FilterType = "none" | "bw" | "sepia";
 export type SrcKind = "jpg" | "png" | "tiff" | "heic" | "pdf";
 export type Orient = "auto" | "h" | "v";
@@ -85,6 +85,7 @@ export interface Settings {
   formats: PhysFormat[];
   quality: QualityLevel[];
   parallelExport: boolean;
+  previewCm: number; // standartizuotas virtualus spaudos peržiūros plotas, cm
 }
 
 export const DEFAULT_FORMATS: PhysFormat[] = [
@@ -122,6 +123,7 @@ export const DEFAULT_SETTINGS: Settings = {
   formats: DEFAULT_FORMATS,
   quality: DEFAULT_QUALITY,
   parallelExport: false,
+  previewCm: 15,
 };
 
 /** Eksporto užduoties vienos nuotraukos momentinė kopija. */

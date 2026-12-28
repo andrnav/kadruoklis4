@@ -233,3 +233,44 @@ input[type="range"].rng::-moz-range-thumb {
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin { animation: spin 0.9s linear infinite; }
+
+
+/* Kompaktiška viršutinė juosta mažesniems darbo ekranams. */
+@media (min-width: 900px) and (max-width: 1600px) {
+  .topbar { gap: 8px; padding-top: 9px; }
+  .topbar-main {
+    display: grid;
+    grid-template-columns: max-content max-content max-content minmax(0, 1fr) max-content max-content max-content;
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 8px;
+  }
+  .topbar-brand { grid-column: 1 / -1; grid-row: 1; padding-bottom: 1px; }
+  .topbar-upload { grid-column: 1; grid-row: 2; }
+  .topbar-delete { grid-column: 2; grid-row: 2; }
+  .topbar-spacer { display: none; }
+  .topbar-environment { grid-column: 3; grid-row: 2; }
+  .topbar-count { grid-column: 4; grid-row: 2; justify-self: start; }
+  .topbar-rename { grid-column: 5; grid-row: 2; }
+  .topbar-export { grid-column: 6; grid-row: 2; }
+  .topbar-settings { grid-column: 7; grid-row: 2; }
+  .topbar .zone { gap: 6px; padding: 5px 7px; border-radius: 10px; }
+  .topbar .btn { height: 30px; padding-left: 8px; padding-right: 8px; gap: 5px; font-size: 11.5px; }
+  .topbar .btn-zip { height: 30px; font-size: 11.5px; }
+  .topbar .seg > button { height: 29px; padding: 0 8px; font-size: 11px; gap: 5px; }
+  .topbar .seg.mode > button { height: 30px; padding: 0 8px; font-size: 11.5px; }
+  .topbar .counter { min-width: 52px; padding: 3px 7px; }
+  .topbar .counter b { font-size: 16px; }
+  .topbar-crop { gap: 8px; }
+  .topbar-crop .zone { padding: 5px 7px; }
+  .topbar-crop .field { height: 30px; }
+  .topbar-crop .seg.mode > button { height: 30px; }
+}
+@media (max-width: 899px) {
+  .topbar { gap: 10px; padding: 9px; }
+  .topbar .zone { gap: 5px; padding: 5px 7px; }
+  .topbar .btn { height: 30px; padding: 0 8px; font-size: 11px; }
+  .topbar-crop { gap: 8px; }
+  .topbar .seg.mode > button { height: 30px; padding: 0 7px; font-size: 10.5px; }
+  .topbar .counter { min-width: 48px; padding: 3px 6px; }
+}

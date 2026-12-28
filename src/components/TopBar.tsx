@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { computeGeo, effectiveCm, formatCm } from "../lib/geometry";
 import { exportZip } from "../lib/exporter";
-import { applyFromActive, setCustomActive, setFormatActive, setModeActive, setSettings, setState, totalCopies, updatePhoto, useStore, clearAllPhotos } from "../store";
+import { applyFromActive, setCustomActive, setEdgeCmActive, setEdgeDpiActive, setFormatActive, setModeActive, setSettings, setState, totalCopies, updatePhoto, useStore, clearAllPhotos } from "../store";
 import { pickFiles, pickFolder } from "./pick";
 import type { CropMode } from "../types";
 
@@ -31,6 +31,7 @@ const MODES: { id: CropMode; name: string; icon: React.ReactNode; tip: string }[
   { id: "crop", name: "KADRAVIMAS", icon: <Crop size={15} />, tip: "Apkirpimas pagal fizinį formatą (fiksuotos proporcijos)" },
   { id: "fit", name: "ĮTALPINTA", icon: <Minimize2 size={15} />, tip: "Visa nuotrauka telpa formate, trūkstama vieta – balta" },
   { id: "real", name: "REAL SIZE", icon: <Ruler size={15} />, tip: "Tikslus fizinis dydis su pasirinktu DPI" },
+  { id: "edge", name: "PAGAL KRAŠTINĘ", icon: <Aperture size={15} />, tip: "Visa nuotrauka išlaikant proporciją; dydis pagal vieną kraštinę arba DPI" },
 ];
 
 function DimInput({ value, onCommit, disabled }: { value: number | null; onCommit: (v: number) => void; disabled: boolean }) {
@@ -272,30 +273,52 @@ export function TopBar() {
 
         <div className="zone">
           <span className="zone-label">Fizinis formatas</span>
-          <Printer size={16} className="t-muted" />
-          <select
-            className="field"
-            style={{ width: 118, fontWeight: 700 }}
-            disabled={!active}
-            value={!active || active.mode === "free" ? "" : (active.formatId ?? (active.fmtW ? "__custom" : ""))}
-            onChange={(e) => e.target.value && e.target.value !== "__custom" && setFormatActive(e.target.value)}
-            title="Fizinis spausdinimo formatas"
-          >
-            <option value="">{active?.mode === "free" || !active ? "— nėra —" : "Pasirinkite…"}</option>
-            {active && active.mode !== "free" && !active.formatId && active.fmtW && <option value="__custom">Nestandartinis</option>}
-            {formats.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
-          </select>
-          <div className="flex items-center gap-1" title="Kadro matmenys cm – galima įvesti rankiniu būdu (nestandartinis formatas)">
-            <DimInput value={cm ? cm[0] : null} disabled={!active || !cm} onCommit={(w) => setCustomActive(w, cm![1])} />
-            <span className="t-muted font-bold">×</span>
-            <DimInput value={cm ? cm[1] : null} disabled={!active || !cm} onCommit={(h) => setCustomActive(cm![0], h)} />
-            <span className="t-muted text-xs font-bold">cm</span>
-          </div>
-          {active && cm && !active.formatId && <span className="rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-black text-white">NESTANDARTINIS</span>}
+          {mode === "edge" && active ? (
+            <>
+              <span className="t-muted text-xs font-semibold">Ilgoji kraštinė</span>
+              <DimInput value={cm ? Math.max(cm[0], cm[1]) : null} disabled={!cm} onCommit={setEdgeCmActive} />
+              <span className="t-muted text-xs font-bold">cm</span>
+              <span className="t-muted px-1">·</span>
+              <span className="t-muted text-xs font-semibold">DPI</span>
+              <input
+                key={`edge-dpi-${Math.round(geo?.dpi ?? 0)}`}
+                className="field text-center font-bold tabular-nums"
+                style={{ width: 58 }}
+                defaultValue={geo?.dpi ? String(Math.round(geo.dpi)) : ""}
+                inputMode="numeric"
+                title="Įvedus DPI, apskaičiuojamas fizinis nuotraukos dydis"
+                onBlur={(e) => {
+                  const value = Number(e.target.value.replace(",", "."));
+                  if (value > 0 && value <= 2400) setEdgeDpiActive(value);
+                  else e.target.value = geo?.dpi ? String(Math.round(geo.dpi)) : "";
+                }}
+                onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+              />
+            </>
+          ) : (
+            <>
+              <Printer size={16} className="t-muted" />
+              <select
+                className="field"
+                style={{ width: 118, fontWeight: 700 }}
+                disabled={!active}
+                value={!active || active.mode === "free" ? "" : (active.formatId ?? (active.fmtW ? "__custom" : ""))}
+                onChange={(e) => e.target.value && e.target.value !== "__custom" && setFormatActive(e.target.value)}
+                title="Fizinis spausdinimo formatas"
+              >
+                <option value="">{active?.mode === "free" || !active ? "— nėra —" : "Pasirinkite…"}</option>
+                {active && active.mode !== "free" && !active.formatId && active.fmtW && <option value="__custom">Nestandartinis</option>}
+                {formats.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              </select>
+              <div className="flex items-center gap-1" title="Kadro matmenys cm – galima įvesti rankiniu būdu">
+                <DimInput value={cm ? cm[0] : null} disabled={!active || !cm} onCommit={(w) => setCustomActive(w, cm![1])} />
+                <span className="t-muted font-bold">×</span>
+                <DimInput value={cm ? cm[1] : null} disabled={!active || !cm} onCommit={(h) => setCustomActive(cm![0], h)} />
+                <span className="t-muted text-xs font-bold">cm</span>
+              </div>
+            </>
+          )}
+          {active && cm && !active.formatId && mode !== "edge" && <span className="rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-black text-white">NESTANDARTINIS</span>}
         </div>
 
         <div className="zone">

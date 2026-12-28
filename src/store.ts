@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { DEFAULT_ADJ, DEFAULT_SETTINGS, type CropMode, type Photo, type Settings } from "./types";
 import { dbGet, dbPut } from "./lib/db";
-import { computeGeo, effectiveCm } from "./lib/geometry";
+import { computeGeo, effectiveCm, rotDims } from "./lib/geometry";
 import { clearMemory, removePhotoData } from "./lib/cache";
 import { dbClearAll } from "./lib/db";
 
@@ -42,6 +42,7 @@ function loadSettings(): Settings {
       return {
         ...DEFAULT_SETTINGS,
         ...s,
+        previewCm: Number.isFinite(Number(s.previewCm)) ? Math.max(5, Math.min(50, Number(s.previewCm))) : DEFAULT_SETTINGS.previewCm,
         rename: { ...DEFAULT_SETTINGS.rename, ...(s.rename ?? {}) },
         formats: Array.isArray(s.formats) && s.formats.length ? s.formats : DEFAULT_SETTINGS.formats,
         quality: Array.isArray(s.quality) && s.quality.length === 3 ? s.quality : DEFAULT_SETTINGS.quality,
@@ -213,11 +214,57 @@ export function toggleOrient(id: string) {
 // ---------- Viršutinės juostos veiksmai (aktyviai nuotraukai) ----------
 const DEFAULT_FMT_NAME = "10x15";
 
+
+/** Nustato fizinį dydį pagal vieną kraštinę, išsaugant visą originalo proporciją. */
+export function setEdgeCmActive(cmValue: number) {
+  const id = state.activeId;
+  const p = state.photos.find((x) => x.id === id);
+  if (!id || !p || !(cmValue > 0)) return;
+  const [w, h] = rotDims(p);
+  const ratio = w / h;
+  const longCm = w >= h ? cmValue : cmValue / ratio;
+  const shortCm = w >= h ? cmValue / ratio : cmValue;
+  updatePhoto(id, {
+    mode: "edge",
+    formatId: null,
+    fmtName: "",
+    fmtW: Math.min(longCm, shortCm),
+    fmtH: Math.max(longCm, shortCm),
+    orient: "auto",
+    zoom: 1,
+  });
+}
+
+/** Pagal pageidaujamą DPI apskaičiuoja viso originalo fizinį dydį. */
+export function setEdgeDpiActive(dpiValue: number) {
+  const id = state.activeId;
+  const p = state.photos.find((x) => x.id === id);
+  if (!id || !p || !(dpiValue > 0)) return;
+  const [w, h] = rotDims(p);
+  const longCm = (Math.max(w, h) / dpiValue) * 2.54;
+  const shortCm = (Math.min(w, h) / dpiValue) * 2.54;
+  updatePhoto(id, {
+    mode: "edge",
+    formatId: null,
+    fmtName: "",
+    fmtW: shortCm,
+    fmtH: longCm,
+    orient: "auto",
+    zoom: 1,
+  });
+}
+
 export function setModeActive(mode: CropMode) {
   const id = state.activeId;
   if (!id) return;
   updatePhoto(id, (p) => {
     if (mode === "free") return { mode };
+    if (mode === "edge") {
+      const [w, h] = rotDims(p);
+      const longCm = 44;
+      const shortCm = longCm * Math.min(w, h) / Math.max(w, h);
+      return { mode, formatId: null, fmtName: "", fmtW: shortCm, fmtH: longCm, orient: "auto", zoom: 1 };
+    }
     if (p.fmtW == null || p.fmtH == null) {
       const f = state.settings.formats.find((x) => x.name === DEFAULT_FMT_NAME) ?? state.settings.formats[0];
       if (f) return { mode, formatId: f.id, fmtName: f.name, fmtW: Math.min(f.w, f.h), fmtH: Math.max(f.w, f.h) };

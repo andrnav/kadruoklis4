@@ -42,6 +42,20 @@ function General() {
           <b className="w-10 text-right tabular-nums">{Math.round(s.jpgQuality * 100)}%</b>
         </div>
       </Row>
+      <Row label="Spaudos peržiūros plotas" hint="Standartizuotas virtualus plotas, pagal kurį vertinamas galutinio kadro detalumas.">
+        <div className="flex items-center gap-2">
+          <input
+            className="field field-sm w-20"
+            type="number"
+            min={5}
+            max={50}
+            step={1}
+            value={s.previewCm}
+            onChange={(e) => setSettings({ previewCm: Math.max(5, Math.min(50, Number(e.target.value) || 15)) })}
+          />
+          <span className="t-muted text-sm">× {s.previewCm} cm</span>
+        </div>
+      </Row>
       <Row label="REAL SIZE DPI" hint="Numatytasis naujoms nuotraukoms">
         <div className="seg">
           {([300, 320] as const).map((d) => (
