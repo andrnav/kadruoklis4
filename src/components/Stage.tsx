@@ -59,7 +59,14 @@ function ResultCanvas({ photo, zoom, setZoom, previewSrc, onNeedOriginal, onProg
       ctx.clearRect(0, 0, cw, ch);
       ctx.save();
       ctx.beginPath();
-      ctx.rect(Math.max(0, -x0), Math.max(0, -y0), Math.min(cw, geo.outW * z - x0), Math.min(ch, geo.outH * z - y0));
+      // Apkerpame tik tikrą galutinio kadro ir matomos drobės sankirtą.
+      // Kai mažas fizinis formatas telpa visame peržiūros lange, pradžios
+      // koordinatė būna teigiama, todėl pločiui būtina atimti kairį kraštą.
+      const left = Math.max(0, -x0);
+      const top = Math.max(0, -y0);
+      const right = Math.min(cw, geo.outW * z - x0);
+      const bottom = Math.min(ch, geo.outH * z - y0);
+      ctx.rect(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
       ctx.clip();
       renderOutput(ctx, cw, ch, src, photo, geo, { zoom: z, x0, y0 });
       ctx.restore();
