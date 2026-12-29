@@ -21,6 +21,7 @@ export interface ItemMsg {
 }
 export interface FinishMsg {
   type: "finish";
+  files: {path:string; text:string}[];
 }
 export interface CancelMsg {
   type: "cancel";
@@ -126,7 +127,14 @@ export function createHandler(post: (m: OutMsg, transfer?: Transferable[]) => vo
         post({ type: "item-done", index: m.index, ok: false, error: String(e?.message ?? e) });
       }
     } else if (m.type === "finish") {
-      if (zip && !cancelled) zip.end();
+      if (zip && !cancelled) {
+        for(const file of m.files){
+          const entry = new ZipPassThrough(file.path);
+          zip.add(entry);
+          entry.push(new TextEncoder().encode(file.text),true);
+        }
+        zip.end();
+      }
       zip = null;
     } else if (m.type === "cancel") {
       cancelled = true;

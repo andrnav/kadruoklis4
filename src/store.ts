@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { DEFAULT_ADJ, DEFAULT_SETTINGS, type CropMode, type Photo, type Settings } from "./types";
 import { dbGet, dbPut } from "./lib/db";
 import { computeGeo, effectiveCm, rotDims } from "./lib/geometry";
@@ -28,6 +28,7 @@ export interface State {
   settings: Settings;
   viewer: { id: string; mode: "edit" | "100" } | null;
   settingsOpen: boolean;
+  review: {photos: Photo[]; label: string} | null;
   importing: { done: number; total: number; label: string } | null;
   exportJob: ExportJob | null;
   toasts: Toast[];
@@ -47,7 +48,12 @@ function loadSettings(): Settings {
             ? null
             : Math.max(1, Math.min(100, Number(s.calibrationMeasuredCm) || 30)),
         rename: { ...DEFAULT_SETTINGS.rename, ...(s.rename ?? {}) },
-        formats: Array.isArray(s.formats) && s.formats.length ? s.formats : DEFAULT_SETTINGS.formats,
+        formats: Array.isArray(s.formats) && s.formats.length
+          ? s.formats.map((f: Settings["formats"][number]) => ({
+              ...f,
+              visible: f.visible ?? DEFAULT_SETTINGS.formats.find((d) => d.id === f.id)?.visible ?? true,
+            }))
+          : DEFAULT_SETTINGS.formats,
         quality: Array.isArray(s.quality) && s.quality.length === 3 ? s.quality : DEFAULT_SETTINGS.quality,
       };
     }
@@ -64,6 +70,7 @@ let state: State = {
   settings: loadSettings(),
   viewer: null,
   settingsOpen: false,
+  review: null,
   importing: null,
   exportJob: null,
   toasts: [],
@@ -82,7 +89,23 @@ export function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 export function useStore<T>(sel: (s: State) => T): T {
-  return useSyncExternalStore(subscribe, () => sel(state));
+  // useSyncExternalStore requires getSnapshot to return the same reference
+  // while the underlying store state has not changed. Cache each hook's
+  // selected value by the immutable state object to avoid render loops when
+  // selectors create arrays or objects.
+  const cache = useRef<{ state: State | null; value: T | undefined }>({
+    state: null,
+    value: undefined,
+  });
+
+  const getSnapshot = () => {
+    if (cache.current.state !== state) {
+      cache.current = { state, value: sel(state) };
+    }
+    return cache.current.value as T;
+  };
+
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
 // ---------- Nustatymai ----------

@@ -1,3 +1,4 @@
+import { PrintReview } from "./components/PrintReview";
 import { useEffect, useState } from "react";
 import { UploadCloud } from "lucide-react";
 import { LightroomView } from "./components/LightroomView";
@@ -77,6 +78,7 @@ export default function App() {
       }
     };
     const key = (e: KeyboardEvent) => {
+      if (getState().review) return;
       const t = e.target as HTMLElement;
       if (t && ["INPUT", "SELECT", "TEXTAREA"].includes(t.tagName) && (t as HTMLInputElement).type !== "range") return;
       if (e.key === "Escape") {
@@ -119,6 +121,7 @@ export default function App() {
       </div>
       <ViewerModal />
       <SettingsModal />
+      <PrintReview />
       <ImportProgress />
       <ExportToast />
       <Toasts />

@@ -274,3 +274,20 @@ input[type="range"].rng::-moz-range-thumb {
   .topbar .seg.mode > button { height: 30px; padding: 0 7px; font-size: 10.5px; }
   .topbar .counter { min-width: 48px; padding: 3px 6px; }
 }
+
+.print-review {
+  margin:auto; width:min(1160px,96vw); height:min(820px,93dvh);
+  border-radius:16px; background:var(--panel); color:var(--text);
+  box-shadow:0 20px 80px #0005; border:1px solid var(--line);
+}
+.print-review::backdrop {background:#080f20a8}
+.print-review table {width:100%;text-align:left;white-space:nowrap;border-collapse:separate;border-spacing:0}
+.print-review th {position:sticky;top:0;z-index:2;background:var(--panel2);color:var(--muted);font-size:12px}
+.print-review :is(td,th) {padding:10px;border-bottom:1px solid var(--line)}
+.print-review :is(td,th):first-child {padding-left:20px}
+.print-review small {font-size:12px;color:var(--muted)}
+.print-review .notice {color:#b45309}
+[data-theme="dark"] .print-review .notice {color:#ffc068}
+.print-review .incomplete {background:color-mix(in srgb,#f59e0b 5%,var(--panel))}
+.print-review tr:hover {background:var(--panel2)}
+.print-review footer,.print-review .bd-t {border-top:1px solid var(--line)}

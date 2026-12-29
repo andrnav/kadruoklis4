@@ -121,12 +121,15 @@ function General() {
       <Row label="Eksportuojant įrašyti sRGB IEC61966-2.1 profilį" hint="Kiti atpažinti profiliai konvertuojami į sRGB. Be profilio failai lieka be profilio.">
         <input type="checkbox" className="h-5 w-5" checked={s.embedSrgb} onChange={(e) => setSettings({ embedSrgb: e.target.checked })} />
       </Row>
-      <Row label="ZIP aplankų struktūra">
+      <Row label="Generuoti autprint.mrk" hint="Prieš ZIP eksportą patikrinsite paviršius, formatus ir kiekius. Kiekvienas kanalas turės savo aplanką.">
+        <input type="checkbox" aria-label="Generuoti autprint.mrk" className="h-5 w-5" checked={s.autprint} onChange={e => setSettings({autprint:e.target.checked})} />
+      </Row>
+      {!s.autprint && <Row label="ZIP aplankų struktūra">
         <div className="seg">
           <button className={s.zipMode === "byFormat" ? "on" : ""} onClick={() => setSettings({ zipMode: "byFormat" })}>Skirstyti pagal formatus</button>
           <button className={s.zipMode === "flat" ? "on" : ""} onClick={() => setSettings({ zipMode: "flat" })}>Visos viename aplanke</button>
         </div>
-      </Row>
+      </Row>}
       <Row label="Failų pervadinimas" hint="Taikoma tik eksportuojamiems failams">
         <div className="flex items-center gap-2">
           <label className="flex items-center gap-1 font-semibold">
@@ -158,43 +161,85 @@ function General() {
 function Formats() {
   const formats = useStore((x) => x.settings.formats);
   const set = (f: PhysFormat[]) => setSettings({ formats: f });
-  const upd = (i: number, patch: Partial<PhysFormat>) => set(formats.map((f, j) => (j === i ? { ...f, ...patch } : f)));
-  const move = (i: number, d: number) => {
-    const j = i + d;
-    if (j < 0 || j >= formats.length) return;
-    const c = formats.slice();
-    [c[i], c[j]] = [c[j], c[i]];
-    set(c);
+  const upd = (id: string, patch: Partial<PhysFormat>) =>
+    set(formats.map((f) => (f.id === id ? { ...f, ...patch } : f)));
+  const move = (id: string, d: number) => {
+    const i = formats.findIndex((f) => f.id === id);
+    const group = formats[i]?.group ?? "Noritsu";
+    const indices = formats.map((f, j) => ({ f, j })).filter(({ f }) => (f.group ?? "Noritsu") === group).map(({ j }) => j);
+    const local = indices.indexOf(i);
+    const target = indices[local + d];
+    if (i < 0 || target == null) return;
+    const copy = formats.slice();
+    [copy[i], copy[target]] = [copy[target], copy[i]];
+    set(copy);
   };
   const num = (v: string) => Math.max(0.1, parseFloat(v.replace(",", ".")) || 0.1);
+  const add = (group: "Noritsu" | "Mimaki") =>
+    set([...formats, { id: `${group.toLowerCase()}-${Date.now()}`, name: "Naujas", w: group === "Noritsu" ? 10 : 40, h: group === "Noritsu" ? 15 : 60, group, visible: true }]);
+
+  const column = (group: "Noritsu" | "Mimaki") => {
+    const items = formats.filter((f) => (f.group ?? "Noritsu") === group);
+    const shown = items.filter((f) => f.visible !== false).length;
+    return (
+      <section className="min-w-0 rounded-xl border border-[var(--border)] p-3">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base font-black">{group}</h3>
+            <div className="t-muted text-xs">Rodomi {shown} iš {items.length} formatų</div>
+          </div>
+          <button className="btn btn-sm" onClick={() => set(formats.map((f) => (f.group ?? "Noritsu") === group ? { ...f, visible: true } : f))}>Rodyti visus</button>
+          <button className="btn btn-sm" onClick={() => set(formats.map((f) => (f.group ?? "Noritsu") === group ? { ...f, visible: false } : f))}>Slėpti visus</button>
+          <button className="btn btn-sm btn-primary" onClick={() => add(group)}><Plus size={13} /> Pridėti</button>
+        </div>
+        <div className="mb-1 grid grid-cols-[24px_minmax(70px,1fr)_58px_58px_58px] items-center gap-1.5 px-1 text-[10px] font-bold t-muted">
+          <span title="Rodyti pagrindinėje juostoje">Rod.</span>
+          <span>Pavadinimas</span>
+          <span>Plotis</span>
+          <span>Aukštis</span>
+          <span />
+        </div>
+        <div className="space-y-1">
+          {items.map((f) => {
+            const groupIndex = items.findIndex((x) => x.id === f.id);
+            return (
+              <div key={f.id} className={`grid grid-cols-[24px_minmax(70px,1fr)_58px_58px_58px] items-center gap-1.5 rounded-lg px-1 py-1 ${f.visible === false ? "opacity-55" : "bg-[var(--hover)]"}`}>
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 cursor-pointer"
+                  checked={f.visible !== false}
+                  onChange={(e) => upd(f.id, { visible: e.target.checked })}
+                  aria-label={`Rodyti formatą ${f.name}`}
+                  title="Rodyti pagrindinės juostos sąraše"
+                />
+                <input className="field min-w-0 px-2 text-sm" value={f.name} onChange={(e) => upd(f.id, { name: e.target.value })} aria-label="Formato pavadinimas" />
+                <input className="field min-w-0 px-1 text-center text-xs tabular-nums" defaultValue={String(f.w).replace(".", ",")} key={f.id + "w" + f.w} onBlur={(e) => upd(f.id, { w: num(e.target.value) })} aria-label="Plotis centimetrais" />
+                <input className="field min-w-0 px-1 text-center text-xs tabular-nums" defaultValue={String(f.h).replace(".", ",")} key={f.id + "h" + f.h} onBlur={(e) => upd(f.id, { h: num(e.target.value) })} aria-label="Aukštis centimetrais" />
+                <div className="flex justify-end gap-0.5">
+                  <button className="btn btn-sm btn-icon" onClick={() => move(f.id, -1)} disabled={groupIndex === 0} title="Aukštyn"><ArrowUp size={12} /></button>
+                  <button className="btn btn-sm btn-icon" onClick={() => move(f.id, 1)} disabled={groupIndex === items.length - 1} title="Žemyn"><ArrowDown size={12} /></button>
+                  <button className="btn btn-sm btn-icon btn-danger" onClick={() => set(formats.filter((x) => x.id !== f.id))} title="Pašalinti"><Trash2 size={12} /></button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    );
+  };
+
   return (
     <div>
-      <div className="mb-2 flex gap-2">
-        <button className="btn btn-primary" onClick={() => set([...formats, { id: "f" + Date.now(), name: "Naujas", w: 10, h: 15 }])}>
-          <Plus size={14} /> Pridėti formatą
-        </button>
-        <button className="btn" onClick={() => confirm("Atstatyti numatytuosius formatus?") && set(DEFAULT_FORMATS)}>
-          <RotateCcw size={14} /> Numatytieji
+      <p className="t-muted mb-3 text-xs">Pažymėti formatai rodomi pagrindinės juostos „Fizinis formatas“ sąraše. Paslėpti formatai lieka kataloge ir eksporto lange.</p>
+      <div className="flex flex-col gap-3">
+        {column("Noritsu")}
+        {column("Mimaki")}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button className="btn" onClick={() => confirm("Atstatyti numatytuosius formatus ir jų matomumą?") && set(DEFAULT_FORMATS)}>
+          <RotateCcw size={14} /> Atstatyti numatytuosius formatus
         </button>
       </div>
-      <div className="t-muted mb-1 grid grid-cols-[1fr_90px_90px_96px] gap-2 px-1 text-xs font-bold">
-        <span>Pavadinimas</span>
-        <span>Plotis, cm</span>
-        <span>Aukštis, cm</span>
-        <span />
-      </div>
-      {formats.map((f, i) => (
-        <div key={f.id} className="mb-1.5 grid grid-cols-[1fr_90px_90px_96px] items-center gap-2">
-          <input className="field" value={f.name} onChange={(e) => upd(i, { name: e.target.value })} />
-          <input className="field" defaultValue={String(f.w).replace(".", ",")} key={f.id + "w" + f.w} onBlur={(e) => upd(i, { w: num(e.target.value) })} />
-          <input className="field" defaultValue={String(f.h).replace(".", ",")} key={f.id + "h" + f.h} onBlur={(e) => upd(i, { h: num(e.target.value) })} />
-          <div className="flex gap-1">
-            <button className="btn btn-sm btn-icon" onClick={() => move(i, -1)} disabled={i === 0} title="Aukštyn"><ArrowUp size={13} /></button>
-            <button className="btn btn-sm btn-icon" onClick={() => move(i, 1)} disabled={i === formats.length - 1} title="Žemyn"><ArrowDown size={13} /></button>
-            <button className="btn btn-sm btn-icon btn-danger" onClick={() => set(formats.filter((_, j) => j !== i))} title="Pašalinti"><Trash2 size={13} /></button>
-          </div>
-        </div>
-      ))}
     </div>
   );
 }
@@ -238,7 +283,7 @@ export function SettingsModal() {
   if (!open) return null;
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && setState({ settingsOpen: false })}>
-      <div className="bd bg-panel flex max-h-[88vh] w-[720px] max-w-[96vw] flex-col rounded-2xl shadow-2xl">
+      <div className="bd bg-panel flex max-h-[88vh] w-[860px] max-w-[94vw] flex-col rounded-2xl shadow-2xl">
         <div className="bd-b flex items-center gap-3 px-5 py-3">
           <div className="flex-1 text-lg font-black">Nustatymai</div>
           <div className="seg">

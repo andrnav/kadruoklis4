@@ -6,15 +6,12 @@ import {
   Crop,
   FolderOpen,
   ImagePlus,
-  LayoutGrid,
   Minimize2,
-  Moon,
   Move,
   Printer,
   Ruler,
   Scissors,
   Settings as SettingsIcon,
-  Sun,
   Tag,
   Aperture,
   Images,
@@ -253,7 +250,11 @@ export function TopBar() {
               >
                 <option value="">{active?.mode === "free" || !active ? "— nėra —" : "Pasirinkite…"}</option>
                 {active && active.mode !== "free" && !active.formatId && active.fmtW && <option value="__custom">Nestandartinis</option>}
-                {formats.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                {(["Noritsu", "Mimaki"] as const).map((group) => (
+                  <optgroup key={group} label={group}>
+                    {formats.filter((f) => (f.group ?? "Noritsu") === group && f.visible !== false).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                  </optgroup>
+                ))}
               </select>
               <div className="flex items-center gap-1" title="Kadro matmenys cm – galima įvesti rankiniu būdu">
                 <DimInput value={cm ? cm[0] : null} disabled={!active || !cm} onCommit={(w) => setCustomActive(w, cm![1])} />
